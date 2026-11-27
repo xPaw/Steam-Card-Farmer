@@ -46,7 +46,7 @@ interface SteamNotification {
 	id: string;
 	type: number;
 	read: boolean;
-	viewed: number;
+	viewed: Date | null;
 	body: NotificationBody;
 }
 
@@ -525,7 +525,7 @@ class SteamCardFarmer {
 		);
 
 		for (const notification of newItems) {
-			if (notification.read || notification.viewed > 0) {
+			if (notification.read || notification.viewed) {
 				continue;
 			}
 
