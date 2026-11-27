@@ -27,6 +27,9 @@ let CYCLE_MINUTES_BETWEEN = 10;
 let CYCLE_DELAY = 10000; // how many milliseconds to wait between cycling apps
 let CYCLE_APPS_AT_ONCE = 4; // how many apps to cycle (quit) at once
 
+const RELOGIN_DELAY = 10000; // first relogin delay in milliseconds
+const RELOGIN_DELAY_MAX = 600000; // longest relogin delay in milliseconds
+
 interface AppWithDrops {
 	appid: number;
 	playtime: number;
@@ -83,6 +86,8 @@ class SteamCardFarmer {
 	cookies: string[] = [];
 	accountName = "";
 	checkTimer = setTimeout(() => {}, 0);
+	reloginTimer = setTimeout(() => {}, 0);
+	reloginDelay = RELOGIN_DELAY;
 	playStateBlocked = false;
 	lastBadgesCheck = Date.now();
 	privateApps = new Set<number>();
@@ -112,8 +117,15 @@ class SteamCardFarmer {
 		}
 	}
 
+	scheduleRelogin(): void {
+		clearTimeout(this.reloginTimer);
+		this.reloginTimer = setTimeout(() => this.client.logOn(true), this.reloginDelay);
+		this.reloginDelay = Math.min(this.reloginDelay * 2, RELOGIN_DELAY_MAX);
+	}
+
 	onLoggedIn(): void {
 		this.log("Logged into Steam!");
+		this.reloginDelay = RELOGIN_DELAY;
 		this.getPrivateApps();
 	}
 
@@ -129,7 +141,7 @@ class SteamCardFarmer {
 
 			this.log(chalk.red("Another client logged in elsewhere."));
 
-			this.checkTimer = setTimeout(() => this.client.logOn(true), 10000);
+			this.scheduleRelogin();
 
 			return;
 		}
@@ -152,15 +164,13 @@ class SteamCardFarmer {
 			return;
 		}
 
-		this.checkTimer = setTimeout(() => this.client.logOn(true), 10000);
+		this.scheduleRelogin();
 	}
 
 	onDisconnected(eResult: SteamUser.EResult, msg?: string): void {
 		clearTimeout(this.checkTimer);
 
 		this.log(chalk.red(`Disconnected: ${msg} (${SteamUser.EResult[eResult] || eResult})`));
-
-		this.checkTimer = setTimeout(() => this.client.logOn(true), 10000);
 	}
 
 	onPlayingState(blocked: boolean): void {
@@ -478,6 +488,10 @@ class SteamCardFarmer {
 
 			if (this.playStateBlocked) {
 				this.log(chalk.red("Not cycling apps because you are playing a game elsewhere."));
+				return;
+			}
+
+			if (!this.client.steamID) {
 				return;
 			}
 
