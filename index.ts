@@ -54,12 +54,6 @@ interface NotificationsPayload {
 	notifications: SteamNotification[];
 }
 
-interface GetAppsToPlayResult {
-	requiresIdling: boolean;
-	appsToPlay: AppWithDrops[];
-	medianPlaytime: number;
-}
-
 function arrayTakeFirst<T>(arr: T[], end: number): T[] {
 	const result: T[] = [];
 
@@ -377,26 +371,21 @@ class SteamCardFarmer {
 
 		const totalDropsLeft = this.appsWithDrops.reduce((total, { drops }) => total + drops, 0);
 
-		const temp = this.getAppsToPlay();
-		let { requiresIdling } = temp;
-		const { appsToPlay, medianPlaytime } = temp;
+		const appsToPlay = this.getAppsToPlay();
+		const highestPlaytime = appsToPlay[0].playtime;
+
+		arrayShuffle(appsToPlay);
+
 		const appids = appsToPlay.map(({ appid }) => appid);
 
 		this.client.gamesPlayed(appids);
 
 		let idleMinutes = CYCLE_MINUTES_BETWEEN;
 
-		if (requiresIdling) {
-			// idle until the median app reaches the minimum playtime, then re-check
-			idleMinutes = MIN_PLAYTIME_TO_IDLE - medianPlaytime;
+		if (highestPlaytime < MIN_PLAYTIME_TO_IDLE) {
+			// idle until the app with the most playtime reaches the minimum
+			idleMinutes = MIN_PLAYTIME_TO_IDLE - highestPlaytime;
 
-			if (idleMinutes < CYCLE_MINUTES_BETWEEN) {
-				requiresIdling = false;
-				idleMinutes = CYCLE_MINUTES_BETWEEN;
-			}
-		}
-
-		if (requiresIdling) {
 			this.log(
 				`Idling ${chalk.green(String(appsToPlay.length))} app${
 					appsToPlay.length === 1 ? "" : "s"
@@ -426,80 +415,45 @@ class SteamCardFarmer {
 					app.playtime += idleMinutes;
 				}
 
-				if (requiresIdling) {
-					this.client.gamesPlayed([]);
-				} else {
-					await this.cycleApps(appids);
+				const appsToCycle = appsToPlay.filter(({ playtime }) => playtime >= MIN_PLAYTIME_TO_IDLE);
+				const appidsToCycle = appsToCycle.map(({ appid }) => appid);
+
+				await this.cycleApps(appids, appidsToCycle);
+
+				if (this.appsWithDrops.length === 0) {
+					this.log(chalk.green("No drops remaining, checking badges page again."));
+					this.requestBadgesPage(1);
+					return;
 				}
 
-				clearTimeout(this.checkTimer);
-				this.checkTimer = setTimeout(() => {
-					if (this.appsWithDrops.length === 0) {
-						this.log(chalk.green("No drops remaining, checking badges page again."));
-						this.requestBadgesPage(1);
-						return;
-					}
+				// background sync of badges every 3 hours
+				if (Date.now() - this.lastBadgesCheck >= 1000 * 60 * 180) {
+					this.requestBadgesPage(1, true);
+				}
 
-					// background sync of badges every 3 hours
-					if (Date.now() - this.lastBadgesCheck >= 1000 * 60 * 180) {
-						this.requestBadgesPage(1, true);
-					}
-
-					this.idle();
-				}, CYCLE_DELAY);
+				this.idle();
 			},
 			1000 * 60 * idleMinutes,
 		);
 	}
 
-	getAppsToPlay(): GetAppsToPlayResult {
-		let appsToPlay: AppWithDrops[] = [];
-		let requiresIdling = false;
-		const appsUnderMinPlaytime = this.appsWithDrops.filter(({ playtime }) => playtime < MIN_PLAYTIME_TO_IDLE);
+	getAppsToPlay(): AppWithDrops[] {
+		const apps = [...this.appsWithDrops];
 
-		// if more than half of apps require idling, idle them
-		if (appsUnderMinPlaytime.length > 0 && appsUnderMinPlaytime.length >= this.appsWithDrops.length / 2) {
-			this.log(
-				`${chalk.green(String(appsUnderMinPlaytime.length))} out of ${chalk.green(String(this.appsWithDrops.length))} apps require idling`,
-			);
+		// sort by most playtime first
+		apps.sort((a, b) => b.playtime - a.playtime);
 
-			// there's more than half of apps to idle, but not enough for the max, add some more
-			if (appsUnderMinPlaytime.length < MAX_APPS_AT_ONCE) {
-				const appsOverMinPlaytime = this.appsWithDrops.filter(
-					({ playtime }) => playtime >= MIN_PLAYTIME_TO_IDLE,
-				);
-				appsOverMinPlaytime.sort((a, b) => a.playtime - b.playtime);
-
-				// fill up apps to idle up to limit sorted by least playtime
-				const appsToFill = arrayTakeFirst(appsOverMinPlaytime, MAX_APPS_AT_ONCE - appsUnderMinPlaytime.length);
-				appsUnderMinPlaytime.push(...appsToFill);
-			}
-
-			requiresIdling = true;
-			appsToPlay = appsUnderMinPlaytime;
-		} else {
-			appsToPlay = [...this.appsWithDrops];
-		}
-
-		appsToPlay.sort((a, b) => b.playtime - a.playtime);
-		appsToPlay = arrayTakeFirst(appsToPlay, MAX_APPS_AT_ONCE);
-
-		const medianPlaytime = appsToPlay[Math.floor(appsToPlay.length / 2)].playtime;
-
-		arrayShuffle(appsToPlay);
-
-		return { requiresIdling, appsToPlay, medianPlaytime };
+		return arrayTakeFirst(apps, MAX_APPS_AT_ONCE);
 	}
 
-	async cycleApps(appids: number[]): Promise<void> {
+	async cycleApps(appids: number[], appidsToCycle: number[]): Promise<void> {
+		if (appidsToCycle.length === 0) {
+			return;
+		}
+
 		this.log("Cycling apps...");
 
-		let current = CYCLE_APPS_AT_ONCE;
-		let remaining: number[];
-
-		do {
-			await setTimeoutAsync(CYCLE_DELAY);
-
+		for (let start = 0; start < appidsToCycle.length; start += CYCLE_APPS_AT_ONCE) {
 			if (this.playStateBlocked) {
 				this.log(chalk.red("Not cycling apps because you are playing a game elsewhere."));
 				return;
@@ -509,12 +463,14 @@ class SteamCardFarmer {
 				return;
 			}
 
-			// quit apps until the list is empty
-			remaining = appids.slice(current);
-			this.client.gamesPlayed(remaining);
+			// quit one batch and relaunch the previous one
+			const appidsToQuit = appidsToCycle.slice(start, start + CYCLE_APPS_AT_ONCE);
+			const appidsToKeep = appids.filter((appid) => !appidsToQuit.includes(appid));
 
-			current += CYCLE_APPS_AT_ONCE;
-		} while (remaining.length > 0);
+			this.client.gamesPlayed(appidsToKeep);
+
+			await setTimeoutAsync(CYCLE_DELAY);
+		}
 	}
 
 	onNotificationsReceived(payload: NotificationsPayload): void {

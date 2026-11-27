@@ -47,24 +47,15 @@ Use `--min-playtime 0` if your account is not limited due to refunds and you get
 
 1. It checks your badges page to find which apps have drops available. Apps that are marked as private will be ignored.
 
-2. It identifies all apps that need playtime
+2. It selects apps with the highest playtime first, up to the maximum number of concurrent apps allowed. Apps that have the minimum playtime come first, followed by the ones closest to it. The selection is randomly shuffled before idling begins.
 
-3. If more than half of all apps need playtime, it enters "playtime idling mode" where:
-   - It prioritizes idling those under-playtime apps
-   - If there aren't enough under-playtime apps to hit the concurrent limit, it fills the remaining slots with other apps that have the lowest playtime
+3. All selected apps are idled together for the cycle time. If none of them has the minimum playtime yet, it waits until the first one reaches it instead.
 
-4. If not in playtime mode (meaning most apps have sufficient playtime), it simply takes all apps that still have card drops remaining
-
-5. For the final selection in both modes:
-   - Apps are sorted by highest playtime first
-   - It takes up to the maximum number of concurrent apps allowed
-   - The final selection is randomly shuffled before idling begins
-
-6. Later, this process is performed again to check whether apps can be cycled now. After idling a batch of games for the cycle time, cycling begins. The cycling process happens gradually:
-   - Starts with all apps running
+4. Apps that have the minimum playtime are then cycled, while the rest keep running:
    - Quits apps in batches (configurable)
-   - Waits configurable amount of time between each cycle
-   - Continues until no apps are running
+   - Waits configurable amount of time, then starts the batch again as the next one quits
+
+5. This process is then performed again with a new selection.
 
 ### License
 
