@@ -245,8 +245,13 @@ class SteamCardFarmer {
 		} catch (err) {
 			this.log(chalk.red(`Page ${page}: failed to load: ${err}`));
 
+			// the idle cycle starts another sync later
+			if (syncOnly) {
+				return;
+			}
+
 			clearTimeout(this.checkTimer);
-			this.checkTimer = setTimeout(() => this.requestBadgesPage(page, syncOnly), 30000);
+			this.checkTimer = setTimeout(() => this.requestBadgesPage(page), 30000);
 			return;
 		}
 
