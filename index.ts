@@ -204,7 +204,7 @@ class SteamCardFarmer {
 		}, 1000 * 2);
 	}
 
-	async requestBadgesPage(page: number, syncOnly = false): Promise<void> {
+	async requestBadgesPage(page: number, syncOnly = false, seenAppIds = new Set<number>()): Promise<void> {
 		let document: Document;
 
 		try {
@@ -303,6 +303,8 @@ class SteamCardFarmer {
 				continue;
 			}
 
+			seenAppIds.add(appid);
+
 			const app: AppWithDrops = {
 				appid,
 				playtime,
@@ -342,9 +344,12 @@ class SteamCardFarmer {
 		}
 
 		if (page <= lastPage) {
-			this.requestBadgesPage(page + 1, syncOnly);
+			this.requestBadgesPage(page + 1, syncOnly, seenAppIds);
 		} else if (syncOnly) {
-			// do nothing
+			// keep only apps that still list drops
+			if (seenAppIds.size > 0) {
+				this.appsWithDrops = this.appsWithDrops.filter(({ appid }) => seenAppIds.has(appid));
+			}
 		} else if (this.appsWithDrops.length > 0) {
 			this.idle();
 		} else {
