@@ -10,10 +10,10 @@ if %errorlevel% neq 0 (
 )
 
 if not exist "%~dp0node_modules" (
-	echo node_modules folder not found, please run \"npm install --omit=dev\"
+	echo node_modules folder not found, please run "npm install --omit=dev"
 	pause
 	exit /b 1
 )
 
-node %~dp0index.ts %*
+node "%~dp0index.ts" %*
 pause
