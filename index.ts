@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { existsSync as fileExists, readFileSync } from "node:fs";
-import { readFile, unlink as unlinkFile, writeFile } from "node:fs/promises";
+import { readFile, rm as removeFile, writeFile } from "node:fs/promises";
 import { resolve as resolvePath } from "node:path";
 import { promisify } from "node:util";
 import chalk from "ansi-colors";
@@ -130,7 +130,11 @@ class SteamCardFarmer {
 	}
 
 	async onRefreshToken(token: string): Promise<void> {
-		await writeFile(this.getRefreshTokenFilename(), token, "utf8");
+		try {
+			await writeFile(this.getRefreshTokenFilename(), token, { encoding: "utf8", mode: 0o600 });
+		} catch (err) {
+			this.log(chalk.red(`Failed to save refresh token: ${err}`));
+		}
 	}
 
 	async onError(e: Error & { eresult: SteamUser.EResult }): Promise<void> {
@@ -157,7 +161,7 @@ class SteamCardFarmer {
 		];
 
 		if (badTokenErrors.includes(e.eresult)) {
-			await unlinkFile(this.getRefreshTokenFilename());
+			await removeFile(this.getRefreshTokenFilename(), { force: true });
 
 			this.shutdown(1); // Needs a full restart to enter credentials again
 
