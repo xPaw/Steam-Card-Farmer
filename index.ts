@@ -649,7 +649,7 @@ class SteamCardFarmer {
 			if (typeof args["--concurrent-apps"] !== "undefined") {
 				MAX_APPS_AT_ONCE = args["--concurrent-apps"];
 
-				if (MAX_APPS_AT_ONCE < 1 || MAX_APPS_AT_ONCE > 32) {
+				if (Number.isNaN(MAX_APPS_AT_ONCE) || MAX_APPS_AT_ONCE < 1 || MAX_APPS_AT_ONCE > 32) {
 					throw new Error("--concurrent-apps out of range: must be between 1 and 32.");
 				}
 			}
@@ -657,7 +657,7 @@ class SteamCardFarmer {
 			if (typeof args["--min-playtime"] !== "undefined") {
 				MIN_PLAYTIME_TO_IDLE = args["--min-playtime"];
 
-				if (MIN_PLAYTIME_TO_IDLE < 0) {
+				if (Number.isNaN(MIN_PLAYTIME_TO_IDLE) || MIN_PLAYTIME_TO_IDLE < 0) {
 					throw new Error("--min-playtime must be positive.");
 				}
 			}
@@ -665,7 +665,7 @@ class SteamCardFarmer {
 			if (typeof args["--cycle-minutes"] !== "undefined") {
 				CYCLE_MINUTES_BETWEEN = args["--cycle-minutes"];
 
-				if (CYCLE_MINUTES_BETWEEN < 0) {
+				if (Number.isNaN(CYCLE_MINUTES_BETWEEN) || CYCLE_MINUTES_BETWEEN < 0) {
 					throw new Error("--cycle-minutes must be positive.");
 				}
 			}
@@ -673,7 +673,7 @@ class SteamCardFarmer {
 			if (typeof args["--cycle-delay"] !== "undefined") {
 				CYCLE_DELAY = args["--cycle-delay"];
 
-				if (CYCLE_DELAY < 0) {
+				if (Number.isNaN(CYCLE_DELAY) || CYCLE_DELAY < 0) {
 					throw new Error("--cycle-delay must be positive.");
 				}
 			}
@@ -681,7 +681,7 @@ class SteamCardFarmer {
 			if (typeof args["--cycle-apps"] !== "undefined") {
 				CYCLE_APPS_AT_ONCE = args["--cycle-apps"];
 
-				if (CYCLE_APPS_AT_ONCE < 1) {
+				if (Number.isNaN(CYCLE_APPS_AT_ONCE) || CYCLE_APPS_AT_ONCE < 1) {
 					throw new Error("--cycle-apps must be positive.");
 				}
 			}
