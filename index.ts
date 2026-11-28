@@ -345,9 +345,7 @@ class SteamCardFarmer {
 			this.requestBadgesPage(page + 1, syncOnly, seenAppIds);
 		} else if (syncOnly) {
 			// keep only apps that still list drops
-			if (seenAppIds.size > 0) {
-				this.appsWithDrops = this.appsWithDrops.filter(({ appid }) => seenAppIds.has(appid));
-			}
+			this.appsWithDrops = this.appsWithDrops.filter(({ appid }) => seenAppIds.has(appid));
 		} else if (this.appsWithDrops.length > 0) {
 			this.idle();
 		} else {
