@@ -30,16 +30,16 @@ If the token was already stored, you can skip the interaction by passing usernam
 
 For example: `./farm -u hello --min-playtime 120`
 
-Name | Description
----- | -----------
-`--username` or `-u` | steam username
-`--password` or `-p` | steam password
-`--concurrent-apps` | how many apps to idle at once (32 by default)
-`--min-playtime` | minimum playtime in minutes without cycling (180 minutes by default)
-`--cycle-minutes` | how many minutes to wait between cycles (10 minutes by default)
-`--cycle-delay` | how many milliseconds to wait between cycling apps (10 seconds by default)
-`--cycle-apps` | how many apps to cycle (quit) at once (4 by default)
-`--debug` | print debug messages
+| Name                 | Description                                                                |
+| -------------------- | -------------------------------------------------------------------------- |
+| `--username` or `-u` | steam username                                                             |
+| `--password` or `-p` | steam password                                                             |
+| `--concurrent-apps`  | how many apps to idle at once (32 by default)                              |
+| `--min-playtime`     | minimum playtime in minutes without cycling (180 minutes by default)       |
+| `--cycle-minutes`    | how many minutes to wait between cycles (10 minutes by default)            |
+| `--cycle-delay`      | how many milliseconds to wait between cycling apps (10 seconds by default) |
+| `--cycle-apps`       | how many apps to cycle (quit) at once (4 by default)                       |
+| `--debug`            | print debug messages                                                       |
 
 Use `--min-playtime 0` if your account is not limited due to refunds and you get card drops from zero minutes of playtime.
 
@@ -52,8 +52,8 @@ Use `--min-playtime 0` if your account is not limited due to refunds and you get
 3. All selected apps are idled together for the cycle time. If none of them has the minimum playtime yet, it waits until the first one reaches it instead.
 
 4. Apps that have the minimum playtime are then cycled, while the rest keep running:
-   - Quits apps in batches (configurable)
-   - Waits configurable amount of time, then starts the batch again as the next one quits
+    - Quits apps in batches (configurable)
+    - Waits configurable amount of time, then starts the batch again as the next one quits
 
 5. This process is then performed again with a new selection.
 
