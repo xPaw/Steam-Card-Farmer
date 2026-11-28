@@ -39,7 +39,7 @@ Name | Description
 `--cycle-minutes` | how many minutes to wait between cycles (10 minutes by default)
 `--cycle-delay` | how many milliseconds to wait between cycling apps (10 seconds by default)
 `--cycle-apps` | how many apps to cycle (quit) at once (4 by default)
-`--debug` | print Steam client debug messages
+`--debug` | print debug messages
 
 Use `--min-playtime 0` if your account is not limited due to refunds and you get card drops from zero minutes of playtime.
 

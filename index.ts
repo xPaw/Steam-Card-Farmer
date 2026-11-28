@@ -85,6 +85,7 @@ class SteamCardFarmer {
 	playStateBlocked = false;
 	lastBadgesCheck = Date.now();
 	privateApps = new Set<number>();
+	debug = false;
 	dataDirectory = resolvePath(dirname, "./data/");
 
 	client = new SteamUser({
@@ -112,6 +113,8 @@ class SteamCardFarmer {
 	}
 
 	scheduleRelogin(): void {
+		this.logDebug(`Logging in again in ${this.reloginDelay / 1000} seconds`);
+
 		clearTimeout(this.reloginTimer);
 		this.reloginTimer = setTimeout(() => this.client.logOn(true), this.reloginDelay);
 		this.reloginDelay = Math.min(this.reloginDelay * 2, RELOGIN_DELAY_MAX);
@@ -313,9 +316,18 @@ class SteamCardFarmer {
 
 			if (typeof existingAppIndex !== "undefined") {
 				const existingApp = this.appsWithDrops[existingAppIndex];
+
+				if (existingApp.drops !== drops) {
+					this.logDebug(`App ${appid} drops changed from ${existingApp.drops} to ${drops}`);
+				}
+
 				existingApp.drops = drops;
 				existingApp.playtime = playtime;
 				continue;
+			}
+
+			if (syncOnly) {
+				this.logDebug(`App ${appid} added, drops ${drops}`);
 			}
 
 			appIdToApp.set(appid, this.appsWithDrops.length);
@@ -344,6 +356,12 @@ class SteamCardFarmer {
 		if (page <= lastPage) {
 			this.requestBadgesPage(page + 1, syncOnly, seenAppIds);
 		} else if (syncOnly) {
+			for (const { appid } of this.appsWithDrops) {
+				if (!seenAppIds.has(appid)) {
+					this.logDebug(`App ${appid} removed, it no longer lists drops`);
+				}
+			}
+
 			// keep only apps that still list drops
 			this.appsWithDrops = this.appsWithDrops.filter(({ appid }) => seenAppIds.has(appid));
 		} else if (this.appsWithDrops.length > 0) {
@@ -375,8 +393,12 @@ class SteamCardFarmer {
 		arrayShuffle(appsToPlay);
 
 		const appids = appsToPlay.map(({ appid }) => appid);
+		const appDescriptions = appsToPlay.map(
+			({ appid, playtime, drops }) => `${appid} (playtime ${playtime}, drops ${drops})`,
+		);
 
 		this.client.gamesPlayed(appids);
+		this.logDebug(`Playing apps: ${appDescriptions.join(", ")}`);
 
 		let idleMinutes = CYCLE_MINUTES_BETWEEN;
 
@@ -466,6 +488,7 @@ class SteamCardFarmer {
 			const appidsToKeep = appids.filter((appid) => !appidsToQuit.includes(appid));
 
 			this.client.gamesPlayed(appidsToKeep);
+			this.logDebug(`Quit apps: ${appidsToQuit.join(", ")}`);
 
 			await setTimeoutAsync(CYCLE_DELAY);
 		}
@@ -595,9 +618,8 @@ class SteamCardFarmer {
 			});
 
 			if (args["--debug"]) {
-				this.client.on("debug", (message: string) => {
-					this.log(chalk.gray(`[DEBUG] ${message}`));
-				});
+				this.debug = true;
+				this.client.on("debug", (message: string) => this.logDebug(message));
 			}
 
 			if (typeof args["--concurrent-apps"] !== "undefined") {
@@ -711,6 +733,12 @@ class SteamCardFarmer {
 		const formatted = `[${isoDateTime.toISOString().split(".")[0].replace("T", " ")}]`;
 
 		console.log(`${chalk.cyan(formatted)} ${message}`);
+	}
+
+	logDebug(message: string): void {
+		if (this.debug) {
+			this.log(chalk.gray(`[DEBUG] ${message}`));
+		}
 	}
 }
 
